@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Benimle Evlenir Misin?</title>
+  <style>
+    :root{ --bg:#0f172a; --card:#0b1220; --accent:#ff6b6b; --muted:#9aa4b2 }
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,'Helvetica Neue',Arial}
+    body{display:grid;place-items:center;background:linear-gradient(180deg,#071126 0%, #0f2540 100%);color:white}
+    .card{width:min(700px,92vw);background:linear-gradient(180deg,rgba(255,255,255,0.03), rgba(255,255,255,0.015));border-radius:20px;padding:34px;box-shadow:0 10px 40px rgba(2,6,23,0.6);text-align:center}
+    h1{margin:0 0 8px;font-size:clamp(22px,4vw,36px)}
+    p{color:var(--muted);margin:0 0 28px}
+
+    .buttons{display:flex;gap:18px;justify-content:center;align-items:center}
+    button{cursor:pointer;border:0;padding:14px 26px;border-radius:12px;font-size:18px;font-weight:600;transition:transform .28s cubic-bezier(.2,.9,.3,1),box-shadow .2s;box-shadow:0 6px 18px rgba(2,6,23,0.35)}
+    .btn-evet{background:linear-gradient(90deg,#34d399,#10b981);color:#042017}
+    .btn-hayir{background:transparent;border:2px solid rgba(255,255,255,0.08);color:#e6eef6}
+
+    .grow{transform:scale(var(--scale,1))}
+
+    /* celebration overlay */
+    .celebrate{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(180deg, rgba(2,6,23,0.95), rgba(2,6,23,0.98));z-index:60;opacity:0;pointer-events:none;transition:opacity .25s}
+    .celebrate.show{opacity:1;pointer-events:auto}
+    .celebrate h2{font-size:clamp(40px,6vw,96px);margin:0;letter-spacing:4px}
+    .sub{color:var(--muted);margin-top:8px;font-size:18px}
+
+    /* small helper for accessibility */
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+    @media (max-width:420px){button{font-size:16px;padding:12px 18px}}
+  </style>
+</head>
+<body>
+  <main class="card" id="mainCard" role="main">
+    <h1>Benimle evlenir misin?</h1>
+
+    <div class="buttons">
+      <button id="evetBtn" class="btn-evet grow" aria-label="Evet">Evet</button>
+      <button id="hayirBtn" class="btn-hayir">Hayır</button>
+    </div>
+  </main>
+
+  <!-- celebration overlay -->
+  <div id="celebrate" class="celebrate" role="dialog" aria-modal="true" aria-hidden="true">
+    <div style="text-align:center;">
+      <h2 id="celeText">Evet! 💍</h2>
+      <div class="sub">🎉 Tebrikler! Artık Ertuğrul Yüksel'in karısısınız 🎉</div>
+    </div>
+    <canvas id="confettiCanvas" style="position:fixed;inset:0;pointer-events:none;z-index:70"></canvas>
+  </div>
+
+  <script>
+    // Elements
+    const evetBtn = document.getElementById('evetBtn');
+    const hayirBtn = document.getElementById('hayirBtn');
+    const celebrate = document.getElementById('celebrate');
+    const confettiCanvas = document.getElementById('confettiCanvas');
+
+    // State
+    let noCount = 0;
+    const baseScale = 1; // başlangıç ölçeği
+
+    // Increase "Evet" size each time "Hayır" is clicked
+    hayirBtn.addEventListener('click', () => {
+      noCount++;
+      // hesap: her hayır için +15% boyut
+      const newScale = baseScale + noCount * 0.15;
+      evetBtn.style.setProperty('--scale', newScale);
+
+      // küçük animasyon: butonu sallamak
+      evetBtn.animate([
+        { transform: `scale(${newScale * 0.95})` },
+        { transform: `scale(${newScale})` }
+      ], { duration: 200, easing: 'cubic-bezier(.2,.9,.3,1)' });
+
+      // isteğe bağlı: hayırı hafifçe geri it
+      hayirBtn.animate([
+        { transform: 'translateY(0)' },
+        { transform: 'translateY(-4px)' },
+        { transform: 'translateY(0)' }
+      ], { duration: 250 });
+    });
+
+    // Show celebration on Evet click
+    evetBtn.addEventListener('click', () => {
+      // hide main content
+      document.getElementById('mainCard').style.display = 'none';
+
+      // show overlay
+      celebrate.classList.add('show');
+      celebrate.setAttribute('aria-hidden','false');
+
+      // start confetti
+      startConfetti(confettiCanvas);
+    });
+
+    /* Simple confetti implementation */
+    function startConfetti(canvas){
+      const ctx = canvas.getContext('2d');
+      resize();
+      window.addEventListener('resize', resize);
+
+      let particles = [];
+      const colors = ['#ff7b7b','#ffd86b','#7bf6a9','#7bd1ff','#c6a0ff','#ff9fd1'];
+
+      function rand(min,max){ return Math.random()*(max-min)+min }
+
+      function spawnBurst(x,y,count){
+        for(let i=0;i<count;i++){
+          particles.push({
+            x, y,
+            vx: rand(-6,6),
+            vy: rand(-12,-4),
+            size: rand(6,14),
+            rot: rand(0,Math.PI*2),
+            vr: rand(-0.12,0.12),
+            color: colors[Math.floor(Math.random()*colors.length)],
+            life: rand(60,140)
+          });
+        }
+      }
+
+      // initial bursts
+      spawnBurst(canvas.width*0.25, canvas.height*0.15, 20);
+      spawnBurst(canvas.width*0.75, canvas.height*0.15, 20);
+
+      let frame = 0;
+      function update(){
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+        for(let i=particles.length-1;i>=0;i--){
+          const p = particles[i];
+          p.vy += 0.35; // gravity
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vr;
+          p.life--;
+
+          ctx.save();
+          ctx.translate(p.x,p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          // draw rectangle confetti
+          ctx.fillRect(-p.size/2, -p.size/2, p.size, p.size*0.6);
+          ctx.restore();
+
+          if(p.life <= 0 || p.y > canvas.height + 30) particles.splice(i,1);
+        }
+
+        // keep emitting while under a limit for some frames
+        if(frame % 6 === 0 && particles.length < 500){
+          spawnBurst(rand(0,canvas.width), -10, Math.floor(rand(3,9)));
+        }
+
+        frame++;
+        if(particles.length > 0) requestAnimationFrame(update);
+        else{
+          // keep a few frames to fully clear
+          requestAnimationFrame(()=>ctx.clearRect(0,0,canvas.width,canvas.height));
+        }
+      }
+
+      update();
+
+      // stop after some time by letting particles burn out
+      setTimeout(()=>{
+        // stop spawning additional bursts
+        // nothing to do; existing particles will disappear
+      }, 6000);
+
+      function resize(){
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = window.innerWidth * dpr;
+        canvas.height = window.innerHeight * dpr;
+        canvas.style.width = window.innerWidth + 'px';
+        canvas.style.height = window.innerHeight + 'px';
+        ctx.scale(dpr,dpr);
+      }
+    }
+
+    // Accessibility: allow keyboard operation
+    hayirBtn.addEventListener('keydown', (e)=>{ if(e.key === 'Enter' || e.key === ' ') { e.preventDefault(); hayirBtn.click(); } });
+    evetBtn.addEventListener('keydown', (e)=>{ if(e.key === 'Enter' || e.key === ' ') { e.preventDefault(); evetBtn.click(); } });
+  </script>
+</body>
+</html>
